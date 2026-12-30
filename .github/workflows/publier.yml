@@ -1,0 +1,53 @@
+name: Publication DHIS2 SIMPLIFIE
+
+on:
+  schedule:
+    - cron: '23 2 * * *' # 4 h 23, heure de Lubumbashi
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publication
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Reprendre la publication precedente
+        run: |
+          if [ -n "$(git ls-remote --heads origin gh-pages)" ]; then
+            git fetch --depth=1 origin gh-pages
+            mkdir -p sortie
+            git archive FETCH_HEAD | tar -x -C sortie
+          else
+            mkdir -p sortie
+          fi
+
+      - name: Lire DHIS2, chiffrer, preparer le site
+        env:
+          DHIS2_JETON: ${{ secrets.DHIS2_JETON }}
+          MOT_DE_PASSE: ${{ secrets.MOT_DE_PASSE }}
+        run: node publier/publier.mjs
+
+      - name: Publier sur la branche gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd sortie
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publication"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" gh-pages
