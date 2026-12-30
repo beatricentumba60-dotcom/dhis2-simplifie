@@ -1,0 +1,10 @@
+{
+  "serveur": "https://snisrdc.com",
+  "premier_mois": "201701",
+  "mois_actualises_chaque_nuit": 3,
+  "duree_maximale_minutes": 120,
+  "donnees_par_appel": 20,
+  "changements": true,
+  "changements_jours": 3,
+  "canevas_suivis": ["ahT7ysZZ913", "E4BX1ea2iDJ", "CfCNNEwbTSH"]
+}
