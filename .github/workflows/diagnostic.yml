@@ -10,15 +10,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Ouvrir les pages publiques, sans jeton
+      - name: Une lecture avec le jeton, sans afficher de donnee
+        env:
+          DHIS2_JETON: ${{ secrets.DHIS2_JETON }}
         run: |
           cat > t.mjs <<'FIN'
-          for (const p of ['/', '/api/organisationUnits.json?pageSize=1']) {
-            try {
-              const r = await fetch('https://snisrdc.com' + p, { redirect: 'manual', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(60000) });
-              const t = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200);
-              console.log(p, '=>', r.status, '| serveur:', r.headers.get('server'), '| type:', r.headers.get('content-type'), '|', t);
-            } catch (e) { console.log(p, '=> echec:', e.message, e.cause?.code); }
-          }
+          const j = (process.env.DHIS2_JETON || '').trim(), ouiNon = x => x ? 'oui' : 'non';
+          console.log('Commence par d2pat_ :', ouiNon(j.startsWith('d2pat_')));
+          console.log('Longueur attendue (48) :', ouiNon(j.length === 48));
+          console.log('Lettres et chiffres seulement :', ouiNon(/^d2pat_[A-Za-z0-9]+$/.test(j)));
+          try {
+            const r = await fetch('https://snisrdc.com/api/organisationUnits.json?pageSize=1&fields=id', { redirect: 'manual', headers: { Accept: 'application/json', Authorization: 'ApiToken ' + j }, signal: AbortSignal.timeout(60000) });
+            console.log('Reponse :', r.status, '| type :', r.headers.get('content-type'));
+            if (r.status >= 400) {
+              const t = await r.text(); let m;
+              try { m = JSON.parse(t).message; } catch { m = t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); }
+              m = String(m); if (j) m = m.split(j).join('***');
+              console.log('Message :', m.replace(/d2pat_\w+/g, '***').slice(0, 200));
+            }
+          } catch (e) { console.log('Echec reseau :', e.cause?.code || e.name); }
           FIN
           node t.mjs
