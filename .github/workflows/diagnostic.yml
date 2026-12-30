@@ -1,0 +1,24 @@
+name: Diagnostic acces DHIS2
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ouvrir les pages publiques, sans jeton
+        run: |
+          cat > t.mjs <<'FIN'
+          for (const p of ['/', '/api/organisationUnits.json?pageSize=1']) {
+            try {
+              const r = await fetch('https://snisrdc.com' + p, { redirect: 'manual', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(60000) });
+              const t = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200);
+              console.log(p, '=>', r.status, '| serveur:', r.headers.get('server'), '| type:', r.headers.get('content-type'), '|', t);
+            } catch (e) { console.log(p, '=> echec:', e.message, e.cause?.code); }
+          }
+          FIN
+          node t.mjs
